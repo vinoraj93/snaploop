@@ -6,7 +6,13 @@
 header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#065f46,#059669,#14b8a6);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(6,95,70,.25)}
 .logo{font-size:28px;font-weight:900;letter-spacing:-.5px}.logo span{color:#a3e635}
 header input{flex:1;max-width:420px;border:0;border-radius:999px;padding:10px 14px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:4px;justify-content:space-around;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(12px);box-shadow:0 -4px 24px rgba(6,95,70,.16)} nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:8px 4px;box-shadow:none;background:transparent} nav button .ico{font-size:22px;line-height:1}
+nav{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;justify-content:space-around;padding:14px 10px;background:#171d33;border-radius:999px;box-shadow:0 18px 45px rgba(10,15,35,.45)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;padding:6px 2px;box-shadow:none;background:transparent;color:#8b93b8;border-radius:999px}
+nav button .ico{font-size:24px;line-height:1}
+nav button.active{background:transparent;color:#fff}
+nav button.active::after{content:'';width:6px;height:6px;border-radius:50%;background:#4ade80}
+nav button.center{flex:none;width:72px;height:72px;border-radius:50%;background:linear-gradient(160deg,#5fbf77,#3f9d63);color:#fff;font-size:30px;margin-top:-52px;box-shadow:0 14px 30px rgba(63,157,99,.55),0 0 0 8px #0d1226;justify-content:center}
+nav button.center.active::after{display:none}
 nav button,.btn{border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer;background:#fff;color:#065f46;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 nav button.active,.btn.primary{background:linear-gradient(90deg,#059669,#84cc16);color:#fff}
 main{max-width:680px;margin:0 auto;padding:8px 14px 80px}
@@ -38,26 +44,34 @@ textarea,input[type=text]{width:100%;border:1px solid #d1fae5;border-radius:14px
 <section id="view"></section>
 </main>
 <nav>
-<button data-tab="feed" class="active"><span class="ico">⌂</span>Feed</button><button data-tab="explore"><span class="ico">◎</span>Explore</button><button data-tab="people"><span class="ico">👥</span>People</button><button data-tab="profile"><span class="ico">◉</span>Profile</button>
+<button data-tab="feed" class="active" title="Feed"><span class="ico">▤</span>Feed</button>
+<button data-tab="explore" title="Explore"><span class="ico">⊞</span>Explore</button>
+<button class="center" id="createBtn" title="Create post">🌱</button>
+<button data-tab="people" title="People"><span class="ico">🔖</span>People</button>
+<button data-tab="profile" title="Profile"><span class="ico">✉</span>Profile</button>
 </nav>
 
 <script>
 const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem('snaploop')||'{"profile":null,"posts":[],"following":[]}');
+const SB_URL='https://uwrjtdzqjwmmrplohoud.supabase.co', SB_KEY='sb_publishable_qLTMOGq1jOGwkWO4brbvZQ_e2aGQ2Me';
+const sbHeaders={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
+async function loadPosts(){try{const r=await fetch(SB_URL+'/rest/v1/posts?select=*&order=created_at.desc',{headers:sbHeaders});if(r.ok){const rows=await r.json();db.posts=rows.map(x=>({id:x.id,name:x.name,handle:x.handle,text:x.text||'',img:x.image||'',likes:x.likes||0,comments:x.comments||[],when:new Date(x.created_at).toLocaleString()}));render()}}catch(e){}}
 let tab='feed';
 const people=[{name:'Ava Green',handle:'@ava',bio:'Photographer'},{name:'Leo Park',handle:'@leo',bio:'Food and travel'},{name:'Mia Rose',handle:'@mia',bio:'Music lover'}];
 function save(){localStorage.setItem('snaploop',JSON.stringify(db));render()}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function saveProfile(){db.profile={name:$('name').value.trim()||'Vinoraj',handle:'@'+($('handle').value.trim().replace(/^@/,'')||'vinoraj'),bio:$('bio').value.trim()};save()}
 function publish(){const t=$('text').value.trim(),f=$('photo').files[0];if(!t&&!f)return alert('Write something or choose a photo first.');
- const done=img=>{db.posts.unshift({id:Date.now(),text:t,img:img||'',likes:0,comments:[],when:new Date().toLocaleString()});$('text').value='';$('photo').value='';save()};
+ const done=async img=>{const me=db.profile||{name:'Vinoraj',handle:'@vinoraj'};$('text').value='';$('photo').value='';
+ try{await fetch(SB_URL+'/rest/v1/posts',{method:'POST',headers:{...sbHeaders,'Prefer':'return=minimal'},body:JSON.stringify({name:me.name,handle:me.handle,text:t,image:img||'',likes:0,comments:[]})});await loadPosts()}catch(e){db.posts.unshift({id:Date.now(),name:me.name,handle:me.handle,text:t,img:img||'',likes:0,comments:[],when:new Date().toLocaleString()});save()}};
  if(f){const r=new FileReader();r.onload=()=>done(r.result);r.readAsDataURL(f)}else done('')}
-function like(id,el){const p=db.posts.find(x=>x.id==id);p.likes++;el.classList.add('pop');save()}
-function comment(id){const v=prompt('Write a comment');if(!v)return;db.posts.find(x=>x.id==id).comments.push(v);save()}
+async function like(id,el){const p=db.posts.find(x=>x.id==id);p.likes++;el.classList.add('pop');render();try{await fetch(SB_URL+'/rest/v1/posts?id=eq.'+id,{method:'PATCH',headers:sbHeaders,body:JSON.stringify({likes:p.likes})})}catch(e){}}
+async function comment(id){const v=prompt('Write a comment');if(!v)return;const p=db.posts.find(x=>x.id==id);p.comments.push(v);render();try{await fetch(SB_URL+'/rest/v1/posts?id=eq.'+id,{method:'PATCH',headers:sbHeaders,body:JSON.stringify({comments:p.comments})})}catch(e){}}
 function follow(h){db.following.includes(h)?db.following=db.following.filter(x=>x!==h):db.following.push(h);save()}
-function postHTML(p){const me=db.profile||{name:'Vinoraj',handle:'@vinoraj'};return `<article class="card post"><div class="row"><div class="avatar">${esc(me.name[0]||'S')}</div><div><b>${esc(me.name)}</b><div class="meta">${esc(me.handle)} · ${esc(p.when)}</div></div></div>
+function postHTML(p){const me={name:p.name||'Vinoraj',handle:p.handle||'@vinoraj'};return `<article class="card post"><div class="row"><div class="avatar">${esc(me.name[0]||'S')}</div><div><b>${esc(me.name)}</b><div class="meta">${esc(me.handle)} · ${esc(p.when)}</div></div></div>
 ${p.text?`<p>${esc(p.text)}</p>`:''}${p.img?`<img src="${p.img}" alt="Post photo">`:''}
-<div class="actions"><button class="btn" onclick="like(${p.id},this)">♥ Like (${p.likes})</button><button class="btn" onclick="comment(${p.id})">Comment (${p.comments.length})</button></div>
+<div class="actions"><button class="btn" onclick="like('${p.id}',this)">♥ Like (${p.likes})</button><button class="btn" onclick="comment('${p.id}')">Comment (${p.comments.length})</button></div>
 ${p.comments.map(c=>`<p class="meta">💬 ${esc(c)}</p>`).join('')}</article>`}
 function render(){
  const me=db.profile;$('setup').style.display=me?'none':'block';
@@ -71,5 +85,5 @@ function render(){
  if(tab==='profile'){const m=me||{name:'Vinoraj',handle:'@vinoraj',bio:''};$('view').innerHTML=`<div class="card" style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:32px">${esc(m.name[0])}</div><h2>${esc(m.name)}</h2><div class="meta">${esc(m.handle)}</div><p>${esc(m.bio)}</p><p><b>${db.posts.length}</b> posts · <b>${db.following.length}</b> following</p><button class="btn" onclick="db.profile=null;save()">Edit profile</button></div>`+db.posts.map(postHTML).join('')}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
-$('search').oninput=render;render();
+$('search').oninput=render;document.getElementById('createBtn').onclick=()=>{tab='feed';render();window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('text').focus(),350)};render();loadPosts();setInterval(loadPosts,15000);
 </script></body></html>
