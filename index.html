@@ -6,7 +6,7 @@
 header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#065f46,#059669,#14b8a6);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(6,95,70,.25)}
 .logo{font-size:28px;font-weight:900;letter-spacing:-.5px}.logo span{color:#a3e635}
 header input{flex:1;max-width:420px;border:0;border-radius:999px;padding:10px 14px}
-nav{display:flex;gap:8px;justify-content:center;padding:12px;flex-wrap:wrap}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:4px;justify-content:space-around;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(12px);box-shadow:0 -4px 24px rgba(6,95,70,.16)} nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:8px 4px;box-shadow:none;background:transparent} nav button .ico{font-size:22px;line-height:1}
 nav button,.btn{border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer;background:#fff;color:#065f46;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 nav button.active,.btn.primary{background:linear-gradient(90deg,#059669,#84cc16);color:#fff}
 main{max-width:680px;margin:0 auto;padding:8px 14px 80px}
@@ -24,9 +24,6 @@ textarea,input[type=text]{width:100%;border:1px solid #d1fae5;border-radius:14px
 .empty{text-align:center;color:#64748b;padding:30px 10px}
 </style></head><body>
 <header><div class="logo">Snap<span>Loop</span></div><input id="search" placeholder="Search posts and people"></header>
-<nav>
-<button data-tab="feed" class="active">Feed</button><button data-tab="explore">Explore</button><button data-tab="people">People</button><button data-tab="profile">My Profile</button>
-</nav>
 <main>
 <section id="setup" class="card"><h2>Create your profile</h2>
 <input type="text" id="name" placeholder="Your name"><input type="text" id="handle" placeholder="@handle"><input type="text" id="bio" placeholder="Bio">
@@ -40,6 +37,10 @@ textarea,input[type=text]{width:100%;border:1px solid #d1fae5;border-radius:14px
 <div class="card"><div class="stories" id="stories"></div></div>
 <section id="view"></section>
 </main>
+<nav>
+<button data-tab="feed" class="active"><span class="ico">⌂</span>Feed</button><button data-tab="explore"><span class="ico">◎</span>Explore</button><button data-tab="people"><span class="ico">👥</span>People</button><button data-tab="profile"><span class="ico">◉</span>Profile</button>
+</nav>
+
 <script>
 const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem('snaploop')||'{"profile":null,"posts":[],"following":[]}');
