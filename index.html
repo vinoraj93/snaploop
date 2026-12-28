@@ -31,9 +31,11 @@ textarea,input[type=text]{width:100%;border:1px solid #d1fae5;border-radius:14px
 </style></head><body>
 <header><div class="logo">Snap<span>Loop</span></div><input id="search" placeholder="Search posts and people"></header>
 <main>
-<section id="setup" class="card"><h2>Create your profile</h2>
+<section id="setup" class="card"><h2>Create your account</h2>
 <input type="text" id="name" placeholder="Your name"><input type="text" id="handle" placeholder="@handle"><input type="text" id="bio" placeholder="Bio">
-<button class="btn primary" onclick="saveProfile()">Save profile</button></section>
+<input type="email" id="email" placeholder="Email" autocomplete="email"><input type="password" id="password" placeholder="Password" autocomplete="current-password">
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" onclick="signUp()">Create account</button><button class="btn" onclick="logIn()">Log in</button></div>
+<p class="meta" id="authMsg">New here? Create an account with email and password. Already have one? Log in.</p></section>
 
 <section id="composer" class="card"><div class="row"><div class="avatar" id="meAvatar">S</div><div><b id="meName">SnapLoop</b><div class="meta" id="meHandle">@you</div></div></div>
 <textarea id="text" rows="3" placeholder="Share something with your loop..."></textarea>
@@ -61,7 +63,11 @@ let tab='feed';
 const people=[{name:'Ava Green',handle:'@ava',bio:'Photographer'},{name:'Leo Park',handle:'@leo',bio:'Food and travel'},{name:'Mia Rose',handle:'@mia',bio:'Music lover'}];
 function save(){localStorage.setItem('snaploop',JSON.stringify(db));render()}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveProfile(){db.profile={name:$('name').value.trim()||'Vinoraj',handle:'@'+($('handle').value.trim().replace(/^@/,'')||'vinoraj'),bio:$('bio').value.trim()};save()}
+async function authCall(path){const email=$('email').value.trim(),password=$('password').value;if(!email||!password){$('authMsg').textContent='Enter your email and password first.';return null}const r=await fetch(SB_URL+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password})});const d=await r.json().catch(()=>({}));if(!r.ok){$('authMsg').textContent=d.msg||d.message||d.error_description||'That did not work. Check your email and password.';return null}return d}
+async function signUp(){saveProfile(false);const d=await authCall('/auth/v1/signup');if(!d)return;if(d.access_token){localStorage.setItem('snaploop_token',d.access_token);$('authMsg').textContent='Account created. You are logged in.';render()}else{$('authMsg').textContent='Account created. Check your email to confirm, then log in.'}}
+async function logIn(){const d=await authCall('/auth/v1/token?grant_type=password');if(!d)return;localStorage.setItem('snaploop_token',d.access_token);if(!db.profile)saveProfile(false);$('authMsg').textContent='Logged in.';render()}
+function logOut(){localStorage.removeItem('snaploop_token');render()}
+function saveProfile(renderAfter=true){db.profile={name:$('name').value.trim()||'Vinoraj',handle:'@'+($('handle').value.trim().replace(/^@/,'')||'vinoraj'),bio:$('bio').value.trim()};save();if(renderAfter)render()}
 function publish(){const t=$('text').value.trim(),f=$('photo').files[0];if(!t&&!f)return alert('Write something or choose a photo first.');
  const done=async img=>{const me=db.profile||{name:'Vinoraj',handle:'@vinoraj'};$('text').value='';$('photo').value='';
  try{await fetch(SB_URL+'/rest/v1/posts',{method:'POST',headers:{...sbHeaders,'Prefer':'return=minimal'},body:JSON.stringify({name:me.name,handle:me.handle,text:t,image:img||'',likes:0,comments:[]})});await loadPosts()}catch(e){db.posts.unshift({id:Date.now(),name:me.name,handle:me.handle,text:t,img:img||'',likes:0,comments:[],when:new Date().toLocaleString()});save()}};
@@ -74,7 +80,7 @@ ${p.text?`<p>${esc(p.text)}</p>`:''}${p.img?`<img src="${p.img}" alt="Post photo
 <div class="actions"><button class="btn" onclick="like('${p.id}',this)">♥ Like (${p.likes})</button><button class="btn" onclick="comment('${p.id}')">Comment (${p.comments.length})</button></div>
 ${p.comments.map(c=>`<p class="meta">💬 ${esc(c)}</p>`).join('')}</article>`}
 function render(){
- const me=db.profile;$('setup').style.display=me?'none':'block';
+ const me=db.profile;$('setup').style.display=localStorage.getItem('snaploop_token')?'none':'block';
  if(me){$('meName').textContent=me.name;$('meHandle').textContent=me.handle;$('meAvatar').textContent=me.name[0]}
  $('stories').innerHTML=[me||{name:'You'},...people].map(p=>`<div class="story"><div class="ring"><div>${esc(p.name[0])}</div></div>${esc(p.name.split(' ')[0])}</div>`).join('');
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
@@ -82,7 +88,7 @@ function render(){
  if(tab==='feed')$('view').innerHTML=posts.length?posts.map(postHTML).join(''):'<div class="card empty">No posts yet. Share your first photo or post above.</div>';
  if(tab==='explore'){const imgs=posts.filter(p=>p.img);$('view').innerHTML=imgs.length?`<div class="card"><div class="grid">${imgs.map(p=>`<img src="${p.img}">`).join('')}</div></div>`:'<div class="card empty">Photos you post will appear here in the Explore grid.</div>'}
  if(tab==='people')$('view').innerHTML=people.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>`<div class="card"><div class="row"><div class="avatar">${p.name[0]}</div><div style="flex:1"><b>${p.name}</b><div class="meta">${p.handle} · ${p.bio}</div></div><button class="btn ${db.following.includes(p.handle)?'':'primary'}" onclick="follow('${p.handle}')">${db.following.includes(p.handle)?'Following':'Follow'}</button></div></div>`).join('');
- if(tab==='profile'){const m=me||{name:'Vinoraj',handle:'@vinoraj',bio:''};$('view').innerHTML=`<div class="card" style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:32px">${esc(m.name[0])}</div><h2>${esc(m.name)}</h2><div class="meta">${esc(m.handle)}</div><p>${esc(m.bio)}</p><p><b>${db.posts.length}</b> posts · <b>${db.following.length}</b> following</p><button class="btn" onclick="db.profile=null;save()">Edit profile</button></div>`+db.posts.map(postHTML).join('')}
+ if(tab==='profile'){const m=me||{name:'Vinoraj',handle:'@vinoraj',bio:''};$('view').innerHTML=`<div class="card" style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:32px">${esc(m.name[0])}</div><h2>${esc(m.name)}</h2><div class="meta">${esc(m.handle)}</div><p>${esc(m.bio)}</p><p><b>${db.posts.length}</b> posts · <b>${db.following.length}</b> following</p><button class="btn" onclick="db.profile=null;save()">Edit profile</button> <button class="btn" onclick="logOut()">Log out</button><p class="meta">${localStorage.getItem('snaploop_token')?'Logged in with password account':'Not logged in'}</p></div>`+db.posts.map(postHTML).join('')}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 $('search').oninput=render;document.getElementById('createBtn').onclick=()=>{tab='feed';render();window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>$('text').focus(),350)};render();loadPosts();setInterval(loadPosts,15000);
