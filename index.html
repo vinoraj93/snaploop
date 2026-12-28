@@ -35,8 +35,21 @@ nav button .ico{font-size:27px!important}
 nav button.active{color:#22c55e!important;background:transparent!important}
 nav button.active::after{display:none!important}
 nav button.center{width:74px!important;height:74px!important;margin-top:-58px!important;background:linear-gradient(145deg,#4ade80,#059669)!important;font-size:42px!important;font-weight:300;box-shadow:0 14px 34px rgba(34,197,94,.5),0 0 0 8px #07130d!important}
+/* same look as sidebar SnapLoop app */
+body{background:#07130d!important;color:#eafff1!important}
+header{background:#07130d!important;box-shadow:none!important;justify-content:space-between}
+header input{background:#12291c;color:#eafff1;border:1px solid rgba(74,222,128,.25)}
+.card{background:#0d2218!important;color:#eafff1;border:1px solid rgba(74,222,128,.28);border-radius:26px!important;box-shadow:none!important}
+.meta{color:#9fc7ae!important}
+textarea,input[type=text],input[type=email],input[type=password]{background:#12291c!important;color:#eafff1!important;border:1px solid rgba(74,222,128,.25)!important;border-radius:18px!important;padding:13px!important;width:100%;margin:6px 0;font:inherit}
+.btn{background:#12291c!important;color:#c8f7d8!important;border:1px solid rgba(74,222,128,.35)!important}
+.btn.primary{background:linear-gradient(90deg,#22c55e,#059669)!important;color:#fff!important}
+.feedTabs{display:flex;gap:12px;margin:16px 0}
+.feedTabs button{border-radius:999px;padding:14px 26px;font-weight:800;font-size:17px;cursor:pointer;border:1px solid rgba(74,222,128,.4);background:#0d2218;color:#9fc7ae}
+.feedTabs button.on{background:#eafff1;color:#07130d}
+.topBtn{width:54px;height:54px;border-radius:50%;background:#0a1a12;color:#fff;border:1px solid rgba(255,255,255,.35);font-size:24px;cursor:pointer;flex:none}
 </style></head><body>
-<header><div class="logo">Snap<span>Loop</span></div><input id="search" placeholder="Search posts and people"></header>
+<header><button class="topBtn" title="Menu">☰</button><div class="logo">Snap<span>Loop</span></div><button class="topBtn" title="More">•••</button></header>
 <main>
 <section id="setup" class="card"><h2>Create your account</h2>
 <input type="text" id="name" placeholder="Your name"><input type="text" id="handle" placeholder="@handle"><input type="text" id="bio" placeholder="Bio">
@@ -45,11 +58,11 @@ nav button.center{width:74px!important;height:74px!important;margin-top:-58px!im
 <p class="meta" id="authMsg">New here? Create an account with email and password. Already have one? Log in.</p></section>
 
 <section id="composer" class="card"><div class="row"><div class="avatar" id="meAvatar">S</div><div><b id="meName">SnapLoop</b><div class="meta" id="meHandle">@you</div></div></div>
-<textarea id="text" rows="3" placeholder="Share something with your loop..."></textarea>
+<textarea id="text" rows="3" placeholder="Share something..."></textarea>
 <input type="file" id="photo" accept="image/*">
 <div class="actions"><button class="btn primary" onclick="publish()">Post</button></div></section>
 
-<div class="card"><div class="stories" id="stories"></div></div>
+<div class="feedTabs"><button class="on" id="forYou" onclick="feedMode('foryou')">For you</button><button id="followingTab" onclick="feedMode('following')">Following</button></div><div class="card"><div class="stories" id="stories"></div></div>
 <section id="view"></section>
 </main>
 <nav>
@@ -66,7 +79,7 @@ let db=JSON.parse(localStorage.getItem('snaploop')||'{"profile":null,"posts":[],
 const SB_URL='https://uwrjtdzqjwmmrplohoud.supabase.co', SB_KEY='sb_publishable_qLTMOGq1jOGwkWO4brbvZQ_e2aGQ2Me';
 const sbHeaders={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
 async function loadPosts(){try{const r=await fetch(SB_URL+'/rest/v1/posts?select=*&order=created_at.desc',{headers:sbHeaders});if(r.ok){const rows=await r.json();db.posts=rows.map(x=>({id:x.id,name:x.name,handle:x.handle,text:x.text||'',img:x.image||'',likes:x.likes||0,comments:x.comments||[],when:new Date(x.created_at).toLocaleString()}));render()}}catch(e){}}
-let tab='feed';
+let tab='feed',mode='foryou';function feedMode(m){mode=m;document.getElementById('forYou').classList.toggle('on',m==='foryou');document.getElementById('followingTab').classList.toggle('on',m==='following');render()}
 const people=[{name:'Ava Green',handle:'@ava',bio:'Photographer'},{name:'Leo Park',handle:'@leo',bio:'Food and travel'},{name:'Mia Rose',handle:'@mia',bio:'Music lover'}];
 function save(){localStorage.setItem('snaploop',JSON.stringify(db));render()}
 function esc(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -93,8 +106,8 @@ function render(){
  if(me){$('meName').textContent=me.name;$('meHandle').textContent=me.handle;$('meAvatar').textContent=me.name[0]}
  $('stories').innerHTML=[me||{name:'You'},...people].map(p=>`<div class="story"><div class="ring"><div>${esc(p.name[0])}</div></div>${esc(p.name.split(' ')[0])}</div>`).join('');
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
- const q=$('search').value.toLowerCase();let posts=db.posts.filter(p=>!q||p.text.toLowerCase().includes(q));
- if(tab==='feed')$('view').innerHTML=posts.length?posts.map(postHTML).join(''):'<div class="card empty">No posts yet. Share your first photo or post above.</div>';
+ const q=($('search')?$('search').value:'').toLowerCase();let posts=db.posts.filter(p=>!q||p.text.toLowerCase().includes(q));
+ if(tab==='feed'){const list=mode==='following'?posts.filter(x=>db.following.includes(x.handle)):posts;$('view').innerHTML=list.length?list.map(postHTML).join(''):'<div class="card empty">No posts yet. Share your first photo or post above.</div>'};
  if(tab==='explore'){const imgs=posts.filter(p=>p.img);$('view').innerHTML=imgs.length?`<div class="card"><div class="grid">${imgs.map(p=>`<img src="${p.img}">`).join('')}</div></div>`:'<div class="card empty">Photos you post will appear here in the Explore grid.</div>'}
  if(tab==='people')$('view').innerHTML=people.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>`<div class="card"><div class="row"><div class="avatar">${p.name[0]}</div><div style="flex:1"><b>${p.name}</b><div class="meta">${p.handle} · ${p.bio}</div></div><button class="btn ${db.following.includes(p.handle)?'':'primary'}" onclick="follow('${p.handle}')">${db.following.includes(p.handle)?'Following':'Follow'}</button></div></div>`).join('');
  if(tab==='profile'){const m=me||{name:'Vinoraj',handle:'@vinoraj',bio:''};$('view').innerHTML=`<div class="card" style="text-align:center"><div class="avatar" style="margin:auto;width:84px;height:84px;font-size:32px">${esc(m.name[0])}</div><h2>${esc(m.name)}</h2><div class="meta">${esc(m.handle)}</div><p>${esc(m.bio)}</p><p><b>${db.posts.length}</b> posts · <b>${db.following.length}</b> following</p><button class="btn" onclick="db.profile=null;save()">Edit profile</button> <button class="btn" onclick="logOut()">Log out</button><p class="meta">${localStorage.getItem('snaploop_token')?'Logged in with password account':'Not logged in'}</p></div>`+db.posts.map(postHTML).join('')}
