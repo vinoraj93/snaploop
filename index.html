@@ -102,7 +102,7 @@ ${p.text?`<p>${esc(p.text)}</p>`:''}${p.img?`<img src="${p.img}" alt="Post photo
 <div class="actions"><button class="btn" onclick="like('${p.id}',this)">♥ Like (${p.likes})</button><button class="btn" onclick="comment('${p.id}')">Comment (${p.comments.length})</button></div>
 ${p.comments.map(c=>`<p class="meta">💬 ${esc(c)}</p>`).join('')}</article>`}
 function render(){
- const me=db.profile;$('setup').style.display=localStorage.getItem('snaploop_token')?'none':'block';
+ const me=db.profile;$('setup').style.display=(tab==='profile'&&!localStorage.getItem('snaploop_token'))?'block':'none';
  if(me){$('meName').textContent=me.name;$('meHandle').textContent=me.handle;$('meAvatar').textContent=me.name[0]}
  $('stories').innerHTML=[me||{name:'You'},...people].map(p=>`<div class="story"><div class="ring"><div>${esc(p.name[0])}</div></div>${esc(p.name.split(' ')[0])}</div>`).join('');
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
